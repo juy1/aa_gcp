@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ניהול ביקורות</title>
+<link rel="stylesheet" href="components/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="audit-assistant.css">
+<link rel="stylesheet" href="components/tom-select/tom-select.css">
+<style>
+  /* Page-local: donut ring gradients (data-driven, kept out of shared CSS) */
+  .donut--deadline {
+    background: conic-gradient(
+      var(--chart-mint) 0deg 204deg,      /* 17/30 = 56.7% */
+      var(--chart-yellow) 204deg 240deg,   /* 3/30 = 10% */
+      var(--chart-red) 240deg 360deg       /* 10/30 = 33.3% */
+    );
+  }
+  .donut--status {
+    background: conic-gradient(
+      var(--chart-mint) 0deg 36deg,        /* חדש ~10% */
+      var(--chart-teal) 36deg 198deg,      /* טיוטה סופית ~45% */
+      var(--chart-green) 198deg 252deg,    /* ביצוע הביקורת ~15% */
+      var(--chart-gray) 252deg 360deg      /* בארכיון ~30% */
+    );
+  }
+</style>
+</head>
+<body>
+
+  <div id="app-header"></div>
+
+  <main class="main">
+    <h1 class="page-title">ניהול ביקורות</h1>
+
+    <div class="toolbar">
+      <button class="btn-icon-circle btn-icon-circle--teal" onclick="startNewAudit()"><i class="fa-solid fa-plus"></i></button>
+      <span class="toolbar__label" style="cursor:pointer;" onclick="startNewAudit()">יצירת ביקורת חדשה</span>
+      <span class="page-subtitle" style="margin-right:24px;">בחר ביקורת קיימת להמשך עבודה או צור ביקורת חדשה.</span>
+    </div>
+
+    <section class="filter-card">
+      <h3 class="filter-card__title">ריכוז תיקי ביקורת</h3>
+      <div class="filter-bar">
+        <label class="filter-search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" placeholder="חיפוש לפי שם הביקורת">
+        </label>
+        <div class="dropdown-filter">משרד רואי חשבון <i class="fa-solid fa-chevron-down"></i></div>
+        <div class="dropdown-filter">כל המשרדים <i class="fa-solid fa-chevron-down"></i></div>
+        <div class="dropdown-filter">כל הסטטוסים <i class="fa-solid fa-chevron-down"></i></div>
+        <div class="dropdown-filter">כל ראשי הצוותים <i class="fa-solid fa-chevron-down"></i></div>
+        <div class="dropdown-filter">כל המבקרים <i class="fa-solid fa-chevron-down"></i></div>
+        <div class="dropdown-filter">כל השנים <i class="fa-solid fa-chevron-down"></i></div>
+        <span style="font-weight:500;color:var(--text-muted);font-size:14px;">סינון: <i class="fa-solid fa-filter" style="color:var(--text-placeholder);margin-right:4px;"></i></span>
+      </div>
+      <div class="filter-toggle-row">
+        <div class="toggle is-on"><div class="toggle__knob"></div></div>
+        <span>הצג בסטטוס ארכיון</span>
+      </div>
+    </section>
+
+    <div class="donut-row">
+      <div class="donut-card">
+        <div class="donut-legend text-right">
+          <h4 class="chart-card__title" style="margin:0 0 4px;">ביקורות לפי יעד הגשה</h4>
+          <div class="legend-item"><span class="legend-swatch legend-swatch--mint"></span>בזמן (17 ביקורות)</div>
+          <div class="legend-item"><span class="legend-swatch legend-swatch--yellow"></span>7 ימים לפני היעד (3 ביקורות)</div>
+          <div class="legend-item"><span class="legend-swatch legend-swatch--red"></span>באיחור (10 ביקורות)</div>
+        </div>
+        <div class="donut donut--deadline">
+          <div class="donut__hole">30<br>ביקורות</div>
+        </div>
+      </div>
+
+      <div class="donut-card">
+        <div class="donut-legend text-right">
+          <h4 class="chart-card__title" style="margin:0 0 4px;">ביקורות לפי סטטוס</h4>
+          <div class="legend-item"><span class="legend-swatch legend-swatch--mint"></span>חדש</div>
+          <div class="legend-item"><span class="legend-swatch legend-swatch--teal"></span>טיוטה סופית</div>
+          <div class="legend-item"><span class="legend-swatch legend-swatch--green"></span>ביצוע הביקורת</div>
+          <div class="legend-item"><span class="legend-swatch legend-swatch--gray"></span>בארכיון</div>
+        </div>
+        <div class="donut donut--status">
+          <div class="donut__hole">30<br>ביקורות</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll">
+        <div class="table">
+          <div class="table__row">
+            <div class="table__header-cell" style="width:60px;text-align:center;">פעולות</div>
+            <div class="table__header-cell" style="width:110px;">תאריך יעד <i class="fa-solid fa-arrow-down" style="font-size:10px;"></i></div>
+            <div class="table__header-cell" style="width:110px;">תאריך עדכון <i class="fa-solid fa-arrow-down" style="font-size:10px;"></i></div>
+            <div class="table__header-cell" style="width:130px;">משרד רו"ח</div>
+            <div class="table__header-cell" style="width:150px;">מבקר אחראי</div>
+            <div class="table__header-cell" style="width:110px;">ראש צוות</div>
+            <div class="table__header-cell" style="width:90px;">סטטוס</div>
+            <div class="table__header-cell" style="width:160px;">משרד</div>
+            <div class="table__header-cell" style="width:160px;">נושא</div>
+            <div class="table__header-cell" style="width:120px;">שנה מבוקרת</div>
+            <div class="table__header-cell" style="width:170px;">שם הביקורת</div>
+          </div>
+
+          <!-- Row 1 -->
+          <div class="table__row">
+            <div class="action-cell" style="width:60px;"><button class="action-trigger"><i class="fa-solid fa-ellipsis-vertical"></i></button></div>
+            <div class="table__cell table__cell--overdue" style="width:110px;">31/06/2026</div>
+            <div class="table__cell" style="width:110px;">01/05/2026</div>
+            <div class="table__cell" style="width:130px;">רו"ח דוד ובניו</div>
+            <div class="table__cell table__cell--muted" style="width:150px;">מוריה גולן</div>
+            <div class="table__cell" style="width:110px;">מוריה גולן</div>
+            <div class="table__cell" style="width:90px;"><span class="badge badge--new">חדש</span></div>
+            <div class="table__cell" style="width:160px;">משרד הרווחה והביטחון החברתי</div>
+            <div class="table__cell" style="width:160px;">תמיכות גופים</div>
+            <div class="table__cell" style="width:120px;">2026, 2027</div>
+            <div class="table__cell" style="width:170px;">תמיכות וקצבאות</div>
+          </div>
+
+          <!-- Row 2 -->
+          <div class="table__row">
+            <div class="action-cell" style="width:60px;"><button class="action-trigger"><i class="fa-solid fa-ellipsis-vertical"></i></button></div>
+            <div class="table__cell" style="width:110px;">31/11/2026</div>
+            <div class="table__cell" style="width:110px;">10/05/2026</div>
+            <div class="table__cell" style="width:130px;">רו"ח דוד ובניו</div>
+            <div class="table__cell table__cell--muted" style="width:150px;">חגית כפתורי</div>
+            <div class="table__cell" style="width:110px;">מוריה גולן</div>
+            <div class="table__cell" style="width:90px;"><span class="badge badge--final">טיוטא סופית</span></div>
+            <div class="table__cell" style="width:160px;">משרד התחבורה</div>
+            <div class="table__cell" style="width:160px;">תמיכות גופים</div>
+            <div class="table__cell" style="width:120px;">2025, 2026</div>
+            <div class="table__cell" style="width:170px;">רכבים ממשלתיים</div>
+          </div>
+
+          <!-- Row 3 -->
+          <div class="table__row">
+            <div class="action-cell" style="width:60px;"><button class="action-trigger"><i class="fa-solid fa-ellipsis-vertical"></i></button></div>
+            <div class="table__cell" style="width:110px;">15/08/2026</div>
+            <div class="table__cell" style="width:110px;">08/05/2026</div>
+            <div class="table__cell" style="width:130px;">רו"ח דוד ובניו</div>
+            <div class="table__cell table__cell--muted" style="width:150px;">ליאור נחמיה זגורי</div>
+            <div class="table__cell" style="width:110px;">מיכל בן חמו</div>
+            <div class="table__cell" style="width:90px;"><span class="badge badge--active">בביצוע</span></div>
+            <div class="table__cell" style="width:160px;">משרד האוצר, מ..</div>
+            <div class="table__cell" style="width:160px;">מכרזים והתקשרויות</div>
+            <div class="table__cell" style="width:120px;">2026</div>
+            <div class="table__cell" style="width:170px;">התקשרויות אגף התפעול</div>
+          </div>
+
+          <!-- Row 4 — with open action menu, matching mockup -->
+          <div class="table__row" style="position:relative;">
+            <div class="action-cell" style="width:60px;">
+              <button class="action-trigger"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+              <div class="action-menu">
+                <button class="action-menu__item action-menu__item--highlighted">עריכת פרטים <i class="fa-solid fa-pen"></i></button>
+                <button class="action-menu__item">מחיקה <i class="fa-solid fa-trash"></i></button>
+                <button class="action-menu__item">העברה לארכיון <i class="fa-solid fa-rotate-left"></i></button>
+              </div>
+            </div>
+            <div class="table__cell" style="width:110px;">15/12/2025</div>
+            <div class="table__cell" style="width:110px;">15/12/2025</div>
+            <div class="table__cell" style="width:130px;">רו"ח דוד ובניו</div>
+            <div class="table__cell table__cell--muted" style="width:150px;">ישראל ישראלי</div>
+            <div class="table__cell" style="width:110px;">מיכל בן חמו</div>
+            <div class="table__cell" style="width:90px;"><span class="badge badge--archived">בארכיון</span></div>
+            <div class="table__cell" style="width:160px;">כל המשרדים</div>
+            <div class="table__cell" style="width:160px;">אבטחת מידע</div>
+            <div class="table__cell" style="width:120px;">2025</div>
+            <div class="table__cell" style="width:170px;">מוגנות סייבר רוחבית</div>
+          </div>
+
+          <!-- Row 5 -->
+          <div class="table__row">
+            <div class="action-cell" style="width:60px;"><button class="action-trigger"><i class="fa-solid fa-ellipsis-vertical"></i></button></div>
+            <div class="table__cell" style="width:110px;">15/12/2025</div>
+            <div class="table__cell" style="width:110px;">15/12/2025</div>
+            <div class="table__cell" style="width:130px;">רו"ח דוד ובניו</div>
+            <div class="table__cell table__cell--muted" style="width:150px;">ישראל ישראלי</div>
+            <div class="table__cell" style="width:110px;">מיכל בן חמו</div>
+            <div class="table__cell" style="width:90px;"><span class="badge badge--archived">בארכיון</span></div>
+            <div class="table__cell" style="width:160px;">כל המשרדים</div>
+            <div class="table__cell" style="width:160px;">אבטחת מידע</div>
+            <div class="table__cell" style="width:120px;">2025</div>
+            <div class="table__cell" style="width:170px;">מוגנות סייבר רוחבית</div>
+          </div>
+
+          <!-- Row 6 -->
+          <div class="table__row">
+            <div class="action-cell" style="width:60px;"><button class="action-trigger"><i class="fa-solid fa-ellipsis-vertical"></i></button></div>
+            <div class="table__cell" style="width:110px;">15/08/2026</div>
+            <div class="table__cell" style="width:110px;">08/05/2026</div>
+            <div class="table__cell" style="width:130px;">רו"ח דוד ובניו</div>
+            <div class="table__cell table__cell--muted" style="width:150px;">ליאור נחמיה זגורי</div>
+            <div class="table__cell" style="width:110px;">מיכל בן חמו</div>
+            <div class="table__cell" style="width:90px;"><span class="badge badge--active">בביצוע</span></div>
+            <div class="table__cell" style="width:160px;">משרד האוצר, מ..</div>
+            <div class="table__cell" style="width:160px;">מכרזים והתקשרויות</div>
+            <div class="table__cell" style="width:120px;">2026</div>
+            <div class="table__cell" style="width:170px;">התקשרויות אגף התפעול</div>
+          </div>
+
+          <!-- Row 7 -->
+          <div class="table__row">
+            <div class="action-cell" style="width:60px;"><button class="action-trigger"><i class="fa-solid fa-ellipsis-vertical"></i></button></div>
+            <div class="table__cell" style="width:110px;">15/08/2026</div>
+            <div class="table__cell" style="width:110px;">01/05/2026</div>
+            <div class="table__cell" style="width:130px;">רו"ח דוד ובניו</div>
+            <div class="table__cell table__cell--muted" style="width:150px;">מוריה גולן</div>
+            <div class="table__cell" style="width:110px;">מוריה גולן</div>
+            <div class="table__cell" style="width:90px;"><span class="badge badge--new">חדש</span></div>
+            <div class="table__cell" style="width:160px;">משרד הרווחה והביטחון החברתי</div>
+            <div class="table__cell" style="width:160px;">תמיכות גופים</div>
+            <div class="table__cell" style="width:120px;">2026, 2027</div>
+            <div class="table__cell" style="width:170px;">תמיכות וקצבאות</div>
+          </div>
+
+          <!-- Row 8 -->
+          <div class="table__row">
+            <div class="action-cell" style="width:60px;"><button class="action-trigger"><i class="fa-solid fa-ellipsis-vertical"></i></button></div>
+            <div class="table__cell" style="width:110px;">15/08/2026</div>
+            <div class="table__cell" style="width:110px;">01/05/2026</div>
+            <div class="table__cell" style="width:130px;">רו"ח דוד ובניו</div>
+            <div class="table__cell table__cell--muted" style="width:150px;">מוריה גולן</div>
+            <div class="table__cell" style="width:110px;">מוריה גולן</div>
+            <div class="table__cell" style="width:90px;"><span class="badge badge--new">חדש</span></div>
+            <div class="table__cell" style="width:160px;">משרד הרווחה והביטחון החברתי</div>
+            <div class="table__cell" style="width:160px;">תמיכות גופים</div>
+            <div class="table__cell" style="width:120px;">2026, 2027</div>
+            <div class="table__cell" style="width:170px;">תמיכות וקצבאות</div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ── Create Audit Modal ────────────────────────────────────────── -->
+  <div class="modal-overlay is-hidden" id="create-audit-overlay">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div class="modal-header__title-block">
+          <img class="modal-header__icon" src="components/icons/create-audit.png" width="40" height="41" alt="">
+          <div class="modal-header__titles">
+            <h2 class="modal-header__heading">יצירת ביקורת חדשה</h2>
+            <span class="modal-header__sub">הזן את פרטי הביקורת להתחלת העבודה</span>
+          </div>
+        </div>
+        <button type="button" class="modal-close" onclick="closeCreateAuditModal()" aria-label="סגור"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="form-grid">
+        <!-- Right column (visually, under dir=rtl) -->
+        <div class="form-col">
+          <div class="field">
+            <label class="field__label"><span class="req-badge">חובה</span>שם הביקורת</label>
+            <input type="text" class="text-input" id="f-name" placeholder="לדוגמה: ביקורת רכבים משרד החקלאות" oninput="validateForm()">
+          </div>
+          <div class="field">
+            <label class="field__label"><span class="req-badge">חובה</span>נושא הביקורת</label>
+            <input type="text" class="text-input" id="f-subject" placeholder="לדוגמה: מערכות מידע" oninput="validateForm()">
+          </div>
+          <div class="field">
+            <label class="field__label"><span class="req-badge">חובה</span>שנה מבוקרת (ניתן לבחור מספר שנים)</label>
+            <div class="aa-select-row">
+              <button type="button" class="chip-tag-add" id="btn-add-years">הוסף +</button>
+              <select id="f-years" multiple placeholder="חיפוש שנה..."></select>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label"><span class="req-badge">חובה</span>משרד/ים מבוקרים</label>
+            <div class="aa-select-row">
+              <button type="button" class="chip-tag-add" id="btn-add-offices">הוסף +</button>
+              <select id="f-offices" multiple placeholder="חיפוש משרד..."></select>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label"><span class="req-badge">חובה</span>תאריך יעד לסיום טיוטה</label>
+            <input type="date" class="text-input text-input--date" id="f-deadline" oninput="validateForm()">
+          </div>
+        </div>
+
+        <!-- Left column (visually) -->
+        <div class="form-col">
+          <div class="field">
+            <label class="field__label"><span class="req-badge">חובה</span>מבקר אחראי</label>
+            <select id="f-auditor" placeholder="חיפוש מבקר..."></select>
+          </div>
+          <div class="field">
+            <label class="field__label">ראש צוות</label>
+            <select id="f-lead" placeholder="חיפוש ראש צוות..."></select>
+          </div>
+          <div class="field">
+            <label class="field__label">משרד רואה חשבון (אופציונלי)</label>
+            <select id="f-firm" placeholder="חיפוש משרד רו״ח..."></select>
+          </div>
+          <div class="field">
+            <label class="field__label">הערות</label>
+            <textarea class="text-area" id="f-notes" style="min-height:110px;"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <p id="create-audit-error" style="display:none; width:100%; margin:0; color:var(--alert-red); font-size:13px; text-align:right;"></p>
+        <button type="button" class="btn btn--secondary" onclick="closeCreateAuditModal()">ביטול</button>
+        <button type="button" class="btn btn--outline btn--disabled" id="create-audit-save-close" disabled onclick="saveAuditDraft({ goToUpload: false })">שמור וסגור</button>
+        <button type="button" class="btn btn--disabled" id="create-audit-submit" disabled onclick="saveAuditDraft({ goToUpload: true })">המשך והעלאת נתונים</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="aa-toast" class="aa-toast" hidden role="status" aria-live="polite">הטיוטה נשמרה בהצלחה</div>
+
+  <script src="components/header.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/session.js"></script>
+  <script src="components/tom-select/tom-select.complete.min.js"></script>
+  <script src="components/aa-select.js"></script>
+  <script>
+    // ── Create Audit Modal ────────────────────────────────────────────
+    // Fake option lists: value = key (saved in JSON), text = label
+    const AUDITOR_OPTIONS = [
+      { value: 'AUD01', text: 'מוריה גולן' },
+      { value: 'AUD02', text: 'יוסי כהן' },
+      { value: 'AUD03', text: 'דנה לוי' },
+      { value: 'AUD04', text: 'אבי שמעוני' },
+      { value: 'AUD05', text: 'רחל אברהם' },
+      { value: 'AUD06', text: 'נועם ברק' },
+    ];
+    const LEAD_OPTIONS = [
+      { value: 'LEAD01', text: 'תמר שפירא' },
+      { value: 'LEAD02', text: 'אילן דהן' },
+      { value: 'LEAD03', text: 'מיכל רוזן' },
+      { value: 'LEAD04', text: 'עומר חדד' },
+      { value: 'LEAD05', text: 'שירה בן דוד' },
+    ];
+    const FIRM_OPTIONS = [
+      { value: 'FIRM01', text: 'רו״ח דוד ובניו' },
+      { value: 'FIRM02', text: 'משרד לוי ושות׳' },
+      { value: 'FIRM03', text: 'רו״ח כהן' },
+      { value: 'FIRM04', text: 'ביקורת פלוס' },
+      { value: 'FIRM05', text: 'חשבונאות ישראל' },
+    ];
+    const OFFICE_OPTIONS = [
+      { value: 'MOF', text: 'משרד האוצר' },
+      { value: 'MOS', text: 'משרד הרווחה' },
+      { value: 'MOT', text: 'משרד התחבורה' },
+      { value: 'MOJ', text: 'המשפטים' },
+      { value: 'MOA', text: 'משרד החקלאות' },
+      { value: 'MOH', text: 'משרד הבריאות' },
+    ];
+
+    const YEAR_OPTIONS = AaSelect.lastNYears(4);
+
+    function labelFor(key, options) {
+      if (key == null || key === '') return '';
+      const hit = options.find(o => o.value === key);
+      return hit ? hit.text : String(key);
+    }
+
+    /** 1–2 labels; 3+ → first two + "..."; all selected → allLabel */
+    function formatMultiDisplay(selectedKeys, allOptions, allLabel) {
+      const keys = Array.isArray(selectedKeys) ? selectedKeys : [];
+      const allKeys = allOptions.map(o => o.value);
+      const allSelected = keys.length === allKeys.length
+        && allKeys.every(k => keys.includes(k));
+      if (allSelected) return allLabel;
+      const labels = keys.map(k => labelFor(k, allOptions)).filter(Boolean);
+      if (labels.length <= 2) return labels.join(', ');
+      return labels.slice(0, 2).join(', ') + '...';
+    }
+
+    const selYears = AaSelect.mount('#f-years', {
+      options: YEAR_OPTIONS,
+      multiple: true,
+      selectAll: true,
+      selectAllLabel: 'כל השנים',
+      selectAllDefault: true,
+      placeholder: 'חיפוש שנה...',
+      addButton: '#btn-add-years',
+      onChange: validateForm,
+    });
+    const selOffices = AaSelect.mount('#f-offices', {
+      options: OFFICE_OPTIONS,
+      multiple: true,
+      selectAll: true,
+      selectAllLabel: 'כל המשרדים',
+      selectAllDefault: true,
+      showKeyAndText: true,
+      placeholder: 'חיפוש משרד...',
+      addButton: '#btn-add-offices',
+      onChange: validateForm,
+    });
+    const selAuditor = AaSelect.mount('#f-auditor', {
+      options: AUDITOR_OPTIONS,
+      multiple: false,
+      placeholder: 'חיפוש מבקר...',
+      onChange: validateForm,
+    });
+    const selLead = AaSelect.mount('#f-lead', {
+      options: LEAD_OPTIONS,
+      multiple: false,
+      placeholder: 'חיפוש ראש צוות...',
+      onChange: validateForm,
+    });
+    const selFirm = AaSelect.mount('#f-firm', {
+      options: FIRM_OPTIONS,
+      multiple: false,
+      placeholder: 'חיפוש משרד רו״ח...',
+      onChange: validateForm,
+    });
+
+    // auditPrefix ("{שם הביקורת}_{5-char id}") is the single identifier for
+    // this in-progress audit — generated server-side on the first save and
+    // stored per-tab in sessionStorage (see js/session.js) so parallel tabs
+    // do not share the same tmp/ folder or wipe each other.
+
+    function showCreateAuditError(msg) {
+      const el = document.getElementById('create-audit-error');
+      if (!el) return;
+      if (msg) {
+        el.textContent = msg;
+        el.style.display = 'block';
+      } else {
+        el.textContent = '';
+        el.style.display = 'none';
+      }
+    }
+
+    function openCreateAuditModal() {
+      showCreateAuditError('');
+      restoreDraft();
+      document.getElementById('create-audit-overlay').classList.remove('is-hidden');
+    }
+
+    // Explicit "new audit" entry point — distinct from openCreateAuditModal(),
+    // which restores whatever was last in progress. This one actively clears
+    // any stale draft so a fresh "+" click never resurrects old data.
+    async function startNewAudit() {
+      showCreateAuditError('');
+      try {
+        await fetch(getApiUrl(`api/clear-tmp?sessionId=${encodeURIComponent(getOrCreateBrowserSessionId())}`), { method: 'DELETE' });
+      } catch (err) {
+        console.error('clear-tmp failed:', err.message);
+        // Non-blocking — still proceed to a fresh form even if cleanup failed
+      }
+      clearAuditPrefix();
+
+      clearAuditForm();
+      document.getElementById('create-audit-overlay').classList.remove('is-hidden');
+    }
+
+    function clearAuditForm() {
+      document.getElementById('f-name').value = '';
+      document.getElementById('f-subject').value = '';
+      document.getElementById('f-deadline').value = '';
+      document.getElementById('f-notes').value = '';
+      selYears.selectAll(true);
+      selOffices.selectAll(true);
+      selAuditor.clear(true);
+      selLead.clear(true);
+      selFirm.clear(true);
+      validateForm();
+    }
+
+    async function restoreDraft() {
+      const auditPrefix = getAuditPrefix();
+      if (!auditPrefix) return; // no draft has ever been started this session
+
+      try {
+        const res = await fetch(getApiUrl(`api/get-audit-draft?auditPrefix=${encodeURIComponent(auditPrefix)}&sessionId=${encodeURIComponent(getOrCreateBrowserSessionId())}`));
+        if (!res.ok) return; // 404 = nothing saved yet, fine on first open
+        const draft = await res.json();
+
+        document.getElementById('f-name').value = draft.name || '';
+        document.getElementById('f-subject').value = draft.subject || '';
+        document.getElementById('f-deadline').value = draft.deadline || '';
+        document.getElementById('f-notes').value = draft.notes || '';
+
+        selYears.setValues(draft.years || [], true);
+        selOffices.setValues(draft.offices || [], true);
+        selAuditor.setValues(draft.auditor || '', true);
+        selLead.setValues(draft.lead || '', true);
+        selFirm.setValues(draft.firm || '', true);
+
+        validateForm();
+      } catch (err) {
+        console.error('restoreDraft failed:', err.message);
+      }
+    }
+
+    function showSavedToast() {
+      const toast = document.getElementById('aa-toast');
+      if (!toast) return;
+      toast.hidden = false;
+      toast.classList.add('aa-toast--visible');
+      clearTimeout(showSavedToast._timer);
+      showSavedToast._timer = setTimeout(function () {
+        toast.classList.remove('aa-toast--visible');
+        toast.hidden = true;
+      }, 2500);
+    }
+
+    function closeCreateAuditModal() {
+      document.getElementById('create-audit-overlay').classList.add('is-hidden');
+    }
+    // Click outside the panel (but inside the overlay) closes it
+    document.getElementById('create-audit-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'create-audit-overlay') closeCreateAuditModal();
+    });
+
+    // Reopen the modal automatically if we arrived via the "back" button
+    // from upload.html (dashboard.html#create-audit)
+    if (window.location.hash === '#create-audit') {
+      openCreateAuditModal();
+    }
+
+    function validateForm() {
+      const name = document.getElementById('f-name').value.trim();
+      const subject = document.getElementById('f-subject').value.trim();
+      const auditor = selAuditor.getValues();
+      const deadline = document.getElementById('f-deadline').value;
+      const years = selYears.getValues();
+      const offices = selOffices.getValues();
+      // Mandatory: name, subject, auditor, deadline, year(s), office(s). Lead/firm optional.
+      const valid = name.length > 0 && subject.length > 0 && !!auditor
+                    && !!deadline && years.length > 0 && offices.length > 0;
+
+      const submitBtn = document.getElementById('create-audit-submit');
+      const saveCloseBtn = document.getElementById('create-audit-save-close');
+      submitBtn.disabled = !valid;
+      submitBtn.className = valid ? 'btn btn--primary' : 'btn btn--disabled';
+      saveCloseBtn.disabled = !valid;
+      saveCloseBtn.className = valid ? 'btn btn--outline' : 'btn btn--outline btn--disabled';
+    }
+
+    function resetCreateAuditSaveButtons() {
+      const submitBtn = document.getElementById('create-audit-submit');
+      const saveCloseBtn = document.getElementById('create-audit-save-close');
+      if (submitBtn) submitBtn.textContent = 'המשך והעלאת נתונים';
+      if (saveCloseBtn) saveCloseBtn.textContent = 'שמור וסגור';
+      validateForm();
+    }
+
+    // Browser back can restore this page from bfcache mid-"שומר..." — reset labels.
+    window.addEventListener('pageshow', function () {
+      const submitBtn = document.getElementById('create-audit-submit');
+      if (submitBtn && /שומר/.test(submitBtn.textContent || '')) {
+        resetCreateAuditSaveButtons();
+      }
+    });
+
+    async function saveAuditDraft(opts) {
+      const goToUpload = !!(opts && opts.goToUpload);
+      const submitBtn = document.getElementById('create-audit-submit');
+      const saveCloseBtn = document.getElementById('create-audit-save-close');
+      showCreateAuditError('');
+      submitBtn.disabled = true;
+      saveCloseBtn.disabled = true;
+      submitBtn.textContent = 'שומר...';
+      saveCloseBtn.textContent = 'שומר...';
+
+      const years = selYears.getValues();
+      const offices = selOffices.getValues();
+      const auditorKey = selAuditor.getValues() || '';
+
+      const payload = {
+        auditPrefix: getAuditPrefix() || null,
+        sessionId: getOrCreateBrowserSessionId(),
+        name: document.getElementById('f-name').value.trim(),
+        subject: document.getElementById('f-subject').value.trim(),
+        years: years,
+        offices: offices,
+        deadline: document.getElementById('f-deadline').value,
+        auditor: auditorKey,
+        lead: selLead.getValues() || '',
+        firm: selFirm.getValues() || '',
+        notes: document.getElementById('f-notes').value.trim(),
+        // Display strings for wizard page-meta (upload / later screens)
+        yearDisplay: formatMultiDisplay(years, YEAR_OPTIONS, 'כל השנים'),
+        officeDisplay: formatMultiDisplay(offices, OFFICE_OPTIONS, 'כל המשרדים'),
+        auditorDisplay: labelFor(auditorKey, AUDITOR_OPTIONS),
+      };
+
+      // Interim save — writes to tmp/ on the server so it survives a closed tab.
+      try {
+        const res = await fetch(getApiUrl('api/save-audit-draft'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        let data = {};
+        try { data = await res.json(); } catch (e) { /* ignore parse */ }
+
+        if (!res.ok || data.error || !data.auditPrefix) {
+          showCreateAuditError(
+            'לא ניתן לשמור את טיוטת הביקורת. בדקו את החיבור לשרת ונסו שוב.' +
+            (data.error ? ' (' + data.error + ')' : '')
+          );
+          resetCreateAuditSaveButtons();
+          return;
+        }
+
+        setAuditPrefix(data.auditPrefix);
+        if (goToUpload) {
+          // Restore labels before leave so bfcache / Back does not freeze "שומר..."
+          resetCreateAuditSaveButtons();
+          window.location.href = 'upload.html';
+          return;
+        }
+        resetCreateAuditSaveButtons();
+        closeCreateAuditModal();
+        showSavedToast();
+      } catch (err) {
+        console.error('save-audit-draft failed:', err.message);
+        showCreateAuditError('לא ניתן לשמור את טיוטת הביקורת. בדקו שהשרת רץ ונסו שוב.');
+        resetCreateAuditSaveButtons();
+      }
+    }
+
+    validateForm();
+  </script>
+
+  <script>
+    // Toggle a single row-action menu open/closed; close others when one opens.
+    document.querySelectorAll('.action-trigger').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const menu = btn.parentElement.querySelector('.action-menu');
+        const isOpen = menu && menu.style.display === 'flex';
+        document.querySelectorAll('.action-menu').forEach(m => m.style.display = 'none');
+        if (menu) menu.style.display = isOpen ? 'none' : 'flex';
+      });
+    });
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.action-menu').forEach(m => m.style.display = 'none');
+    });
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ביקורת חדשה — עיבוד וניתוח</title>
+<link rel="stylesheet" href="components/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="audit-assistant.css">
+</head>
+<body>
+
+  <div id="app-header"></div>
+
+  <main class="main">
+    <div class="page-top">
+      <nav class="breadcrumb" aria-label="מיקום">
+        <span>דף הבית</span>
+        <span class="breadcrumb__dot"></span>
+        <span>ביקורות</span>
+      </nav>
+      <button type="button" class="btn btn--secondary btn--sm page-top__back" onclick="window.location.href='dashboard.html'">
+        <i class="fa-solid fa-arrow-right"></i>
+        חזרה לביקורות
+      </button>
+    </div>
+
+    <h1 class="page-title">ביקורת חדשה</h1>
+    <div id="app-page-meta" data-from-draft="true"></div>
+
+    <div id="app-stepper" data-active-step="2"></div>
+
+    <div class="card processing-card">
+      <div class="processing-body">
+        <img
+          class="processing-body__hero"
+          src="components/icons/processing-hero.png"
+          alt=""
+          width="420"
+          height="280"
+        >
+
+        <div class="processing-status">
+          <h2 class="processing-status__title">מעבד נתונים ומייצר טיוטות...</h2>
+          <ul class="processing-checklist">
+            <li class="processing-checklist__item processing-checklist__item--done">
+              <img class="processing-checklist__icon" src="components/icons/step-check.png" width="24" height="24" alt="">
+              <span>קורא את תוכנית הביקורת</span>
+            </li>
+            <li class="processing-checklist__item processing-checklist__item--done">
+              <img class="processing-checklist__icon" src="components/icons/step-check.png" width="24" height="24" alt="">
+              <span>מציב חוקים ותקנות מול ראיות</span>
+            </li>
+            <li class="processing-checklist__item">
+              <img class="processing-checklist__icon" src="components/icons/step-check-pending.png" width="24" height="24" alt="">
+              <span>בונה תמצית מנהלים ומאתר פערי מידה</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="processing-actions">
+        <button type="button" class="btn btn--secondary" onclick="window.location.href='upload.html'">
+          <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+          הפסק פעולה, חזור להעלאת קבצים
+        </button>
+        <button type="button" class="btn btn--primary" id="processing-next">
+          המשך
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <script src="components/header.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/session.js"></script>
+  <script src="components/page-meta.js"></script>
+  <script src="components/stepper.js"></script>
+  <script>
+    // Same session gate as upload — processing only makes sense with an active audit.
+    if (!getAuditPrefix()) {
+      alert('לא נמצאה ביקורת פעילה. יש ליצור או לשמור ביקורת לפני המשך.');
+      window.location.href = 'dashboard.html#create-audit';
+    }
+  </script>
+
+</body>
+</html>

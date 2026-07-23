@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ביקורת חדשה — העלאת נתונים</title>
+<link rel="stylesheet" href="components/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="audit-assistant.css">
+</head>
+<body>
+
+  <div id="app-header"></div>
+
+  <main class="main">
+    <div class="page-top">
+      <nav class="breadcrumb" aria-label="מיקום">
+        <span>דף הבית</span>
+        <span class="breadcrumb__dot"></span>
+        <span>ביקורות</span>
+      </nav>
+      <button type="button" class="btn btn--secondary btn--sm page-top__back" onclick="window.location.href='dashboard.html#create-audit'">
+        <i class="fa-solid fa-arrow-right"></i>
+        חזרה לביקורות
+      </button>
+    </div>
+
+    <h1 class="page-title">ביקורת חדשה</h1>
+    <div id="app-page-meta" data-from-draft="true"></div>
+
+    <div id="app-stepper" data-active-step="1"></div>
+
+    <div class="card">
+      <h2 class="card__title">העלאת מסמכים</h2>
+      <p class="card__description">נא להעלות את כל המסמכים הרלוונטיים לביקורת הנוכחית. המערכת תעבד את המידע ותכין את הדו"חות באופן אוטומטי.</p>
+
+      <div id="app-upload-grid"></div>
+
+      <div class="submit-bar">
+        <button class="btn btn--primary" id="submit-btn" disabled onclick="submitAllFiles()">
+          <i class="fa-solid fa-arrow-left"></i>
+          התחל בניתוח ויצירת דו"חות
+        </button>
+        <p id="duplicate-warning" class="submit-bar__error is-hidden" role="alert"></p>
+        <div class="progress-track" id="progress-track">
+          <div class="progress-track__fill" id="progress-fill"></div>
+        </div>
+        <span id="progress-label" class="submit-bar__progress-label"></span>
+      </div>
+    </div>
+  </main>
+
+  <script src="components/header.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/session.js"></script>
+  <script src="components/page-meta.js"></script>
+  <script src="components/stepper.js"></script>
+  <script src="components/upload-panel.js"></script>
+  <script>
+    // ── Option B: files are staged in the browser only. Nothing reaches
+    // the server until submitAllFiles() runs — matches the requirement that
+    // uploads/deletes stay entirely client-side until the final button click.
+    // getApiUrl / session helpers come from js/api.js + js/session.js.
+
+    // Must have a real auditPrefix from a successful create/save draft.
+    if (!getAuditPrefix()) {
+      alert('לא נמצאה ביקורת פעילה. יש ליצור או לשמור ביקורת לפני העלאת קבצים.');
+      window.location.href = 'dashboard.html#create-audit';
+    }
+
+    const stagedFiles = {
+      plan: [],
+      normative: [],
+      data: []
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatSize(bytes) {
+      return (bytes / 1024 / 1024).toFixed(1) + 'MB';
+    }
+
+    const ALLOWED_DATA_EXTENSIONS = ['.xls', '.xlsx', '.csv'];
+
+    /**
+     * Canonical key for duplicate detection across ALL panels.
+     * Strips Windows/browser copy suffixes: "report (1).pdf" → "report.pdf"
+     */
+    function normalizeFileName(name) {
+      return String(name)
+        .trim()
+        .replace(/\s*\(\d+\)(?=\.[^.]+$)/, '')
+        .toLowerCase();
+    }
+
+    /** @returns {Set<string>} canonical names that appear more than once across all categories */
+    function findDuplicateNormalizedNames() {
+      const counts = new Map();
+      for (const category of Object.keys(stagedFiles)) {
+        for (const item of stagedFiles[category]) {
+          const key = normalizeFileName(item.file.name);
+          counts.set(key, (counts.get(key) || 0) + 1);
+        }
+      }
+      const dupes = new Set();
+      counts.forEach((count, key) => {
+        if (count > 1) dupes.add(key);
+      });
+      return dupes;
+    }
+
+    function clearDuplicateMarks() {
+      document.querySelectorAll('.file-item--duplicate').forEach((el) => {
+        el.classList.remove('file-item--duplicate');
+      });
+      const warning = document.getElementById('duplicate-warning');
+      if (warning) {
+        warning.textContent = '';
+        warning.classList.add('is-hidden');
+      }
+    }
+
+    function markDuplicateFiles(duplicateKeys) {
+      clearDuplicateMarks();
+      if (!duplicateKeys || duplicateKeys.size === 0) return [];
+
+      const displayNames = new Set();
+      document.querySelectorAll('.file-item[data-file-name]').forEach((el) => {
+        const original = el.getAttribute('data-file-name') || '';
+        const key = normalizeFileName(original);
+        if (duplicateKeys.has(key)) {
+          el.classList.add('file-item--duplicate');
+          displayNames.add(original);
+        }
+      });
+
+      const names = Array.from(displayNames);
+      const warning = document.getElementById('duplicate-warning');
+      if (warning) {
+        warning.textContent =
+          'נמצאו קבצים עם אותו שם (או שם זהה עם סיומת העתקה כמו (1)) ביותר מפאנל אחד או באותו פאנל. יש להסיר כפילויות לפני ההמשך: ' +
+          names.join(', ');
+        warning.classList.remove('is-hidden');
+      }
+      return names;
+    }
+
+    function handleFileSelect(category, fileList) {
+      const warningEl = document.getElementById(`warning-${category}`);
+
+      if (category === 'data') {
+        const accepted = [];
+        const rejected = [];
+        for (const file of fileList) {
+          const ext = '.' + file.name.split('.').pop().toLowerCase();
+          if (ALLOWED_DATA_EXTENSIONS.includes(ext)) {
+            accepted.push(file);
+          } else {
+            rejected.push(file.name);
+          }
+        }
+        accepted.forEach((f) => stagedFiles.data.push({ file: f, storedName: null }));
+
+        if (rejected.length > 0 && warningEl) {
+          warningEl.textContent = `הקבצים הבאים נדחו — יש להעלות רק xls, xlsx או csv: ${rejected.join(', ')}`;
+          warningEl.style.display = 'block';
+        } else if (warningEl) {
+          warningEl.style.display = 'none';
+        }
+      } else {
+        for (const file of fileList) {
+          stagedFiles[category].push({ file: file, storedName: null });
+        }
+      }
+
+      clearDuplicateMarks();
+      renderFileList(category);
+      updateSubmitState();
+      // reset the input so selecting the same file again still fires onchange
+      document.getElementById(`input-${category}`).value = '';
+    }
+    window.handleFileSelect = handleFileSelect;
+
+    async function removeFile(category, index) {
+      const item = stagedFiles[category][index];
+      if (!item) return;
+      const name = item.file.name;
+      if (!window.confirm('למחוק את הקובץ "' + name + '"?')) return;
+
+      if (item.storedName) {
+        const sid = getOrCreateBrowserSessionId();
+        const url =
+          getApiUrl('api/staged-file') +
+          '?sessionId=' + encodeURIComponent(sid) +
+          '&file=' + encodeURIComponent(item.storedName);
+        try {
+          const res = await fetch(url, { method: 'DELETE' });
+          if (!res.ok) {
+            alert('מחיקת הקובץ מהשרת נכשלה. נסה שוב.');
+            return;
+          }
+        } catch (err) {
+          console.error('tmp delete failed', err);
+          alert('מחיקת הקובץ מהשרת נכשלה. נסה שוב.');
+          return;
+        }
+      }
+
+      stagedFiles[category].splice(index, 1);
+      clearDuplicateMarks();
+      renderFileList(category);
+      updateSubmitState();
+    }
+    window.removeFile = removeFile;
+
+    function renderFileList(category) {
+      const container = document.getElementById(`filelist-${category}`);
+      const label = document.getElementById(`uploaded-label-${category}`);
+      const files = stagedFiles[category];
+      container.innerHTML = files.map((item, i) => `
+        <div class="file-item" data-file-name="${escapeHtml(item.file.name)}">
+          <div class="file-item__main">
+            <img class="file-item__type" src="components/icons/file-type.png" width="21" height="29" alt="">
+            <div class="file-item__meta">
+              <span class="file-item__name" title="${escapeHtml(item.file.name)}">${escapeHtml(item.file.name)}</span>
+              <span class="file-item__size">${formatSize(item.file.size)}</span>
+            </div>
+          </div>
+          <div class="file-item__actions">
+            <button type="button" class="file-item__btn" onclick="downloadStagedFile('${category}', ${i})" title="הורד">
+              <img src="components/icons/file-download.png" width="18" height="18" alt="">
+            </button>
+            <button type="button" class="file-item__btn" onclick="removeFile('${category}', ${i})" title="מחק">
+              <img src="components/icons/file-trash.png" width="18" height="18" alt="">
+            </button>
+          </div>
+        </div>
+      `).join('');
+      if (label) label.classList.toggle('is-hidden', files.length === 0);
+    }
+
+    function downloadStagedFile(category, index) {
+      const item = stagedFiles[category][index];
+      if (!item) return;
+      const url = URL.createObjectURL(item.file);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = item.file.name;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+    window.downloadStagedFile = downloadStagedFile;
+
+    function totalFileCount() {
+      return stagedFiles.plan.length + stagedFiles.normative.length + stagedFiles.data.length;
+    }
+
+    function updateSubmitState() {
+      document.getElementById('submit-btn').disabled = totalFileCount() === 0;
+    }
+
+    function formatUploadFailureLabel(data, status) {
+      if (data && data.messageHe) return data.messageHe;
+      if (data && data.stagedLocally) {
+        return 'הקבצים נשמרו מקומית בשרת, אך ההעלאה לענן נכשלה. ניתן לנסות שוב מאוחר יותר.';
+      }
+      if (data && data.error === 'all files failed to upload') {
+        return 'הקבצים נשמרו מקומית בשרת, אך ההעלאה לענן נכשלה. ניתן לנסות שוב מאוחר יותר.';
+      }
+      return 'שגיאה בהעלאה: ' + ((data && data.error) || status);
+    }
+
+    async function fetchExistingTmpNames(auditPrefix) {
+      const sid = getOrCreateBrowserSessionId();
+      const listUrl =
+        getApiUrl('api/list-staged-files') +
+        '?sessionId=' + encodeURIComponent(sid) +
+        '&auditPrefix=' + encodeURIComponent(auditPrefix);
+      const listRes = await fetch(listUrl);
+      if (!listRes.ok) return new Set();
+      const payload = await listRes.json();
+      const set = new Set();
+      (payload.files || []).forEach(function (entry) {
+        set.add(normalizeFileName(entry.originalName || ''));
+      });
+      return set;
+    }
+
+    async function submitAllFiles() {
+      const auditPrefix = getAuditPrefix();
+      if (!auditPrefix) {
+        alert('לא נמצאה ביקורת פעילה. יש ליצור או לשמור ביקורת לפני העלאת קבצים.');
+        window.location.href = 'dashboard.html#create-audit';
+        return;
+      }
+
+      const duplicateKeys = findDuplicateNormalizedNames();
+      if (duplicateKeys.size > 0) {
+        Object.keys(stagedFiles).forEach(renderFileList);
+        markDuplicateFiles(duplicateKeys);
+        return;
+      }
+      clearDuplicateMarks();
+
+      let existingNames = new Set();
+      try {
+        existingNames = await fetchExistingTmpNames(auditPrefix);
+      } catch (err) {
+        console.error('list tmp before submit failed', err);
+      }
+
+      const formData = new FormData();
+
+      // sessionId + auditPrefix MUST be appended before the file entries
+      // below — the server reads multipart fields in stream order, and
+      // needs both known before it can name/stage each file as it arrives.
+      formData.append('sessionId', getOrCreateBrowserSessionId());
+      formData.append('auditPrefix', auditPrefix);
+
+      let newCount = 0;
+      for (const category in stagedFiles) {
+        stagedFiles[category].forEach(function (item) {
+          const key = normalizeFileName(item.file.name);
+          // Already on disk (restored) or listed in tmp/ — do not re-upload.
+          if (item.storedName || existingNames.has(key)) return;
+          formData.append(category, item.file, item.file.name);
+          newCount += 1;
+        });
+      }
+
+      const btn = document.getElementById('submit-btn');
+      const track = document.getElementById('progress-track');
+      const fill = document.getElementById('progress-fill');
+      const label = document.getElementById('progress-label');
+
+      btn.disabled = true;
+      track.classList.add('is-active');
+
+      // Nothing new to send — files already in tmp/; advance the wizard.
+      if (newCount === 0) {
+        label.textContent = 'הקבצים כבר שמורים מקומית — מועבר לעיבוד...';
+        window.location.href = 'processing.html';
+        return;
+      }
+
+      // XHR (not fetch) specifically because it exposes upload progress —
+      // matters once batches approach the 20-100MB range discussed earlier.
+      const xhr = new XMLHttpRequest();
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          const pct = Math.round((e.loaded / e.total) * 100);
+          fill.style.width = pct + '%';
+          label.textContent = `מעלה נתונים... ${pct}%`;
+        }
+      };
+      xhr.onload = () => {
+        let data = {};
+        try { data = JSON.parse(xhr.responseText); } catch (e) { /* leave data empty */ }
+
+        // Dev stage: tmp staging is enough to continue. Bucket/cloud push may
+        // fail locally (no GCP) — 200, 207, or stagedLocally all mean files
+        // are on the server under tmp/ and the wizard can advance.
+        const stagedOk =
+          xhr.status === 200 ||
+          xhr.status === 207 ||
+          (data && data.stagedLocally === true);
+
+        if (stagedOk) {
+          const cloudCount = (data.uploaded || []).length;
+          const localCount = totalFileCount();
+          label.textContent =
+            cloudCount > 0
+              ? `הועלה בהצלחה (${cloudCount} קבצים) — מועבר לעיבוד...`
+              : `הקבצים נשמרו מקומית (${localCount}) — מועבר לעיבוד...`;
+          window.location.href = 'processing.html';
+          return;
+        }
+
+        label.textContent = formatUploadFailureLabel(data, xhr.status);
+        btn.disabled = false;
+      };
+      xhr.onerror = () => {
+        label.textContent = 'שגיאת רשת — נסה שוב.';
+        btn.disabled = false;
+      };
+      xhr.open('POST', getApiUrl('api/submit-audit-files'));
+      xhr.send(formData);
+    }
+    window.submitAllFiles = submitAllFiles;
+
+    // Rehydrate file lists from server tmp/ after returning from processing.html.
+    (async function restoreStagedFromTmp() {
+      const prefix = getAuditPrefix();
+      if (!prefix) return;
+
+      // Panels are mounted by upload-panel.js; wait briefly if needed.
+      for (let i = 0; i < 20 && !document.getElementById('filelist-data'); i++) {
+        await new Promise(function (r) { setTimeout(r, 25); });
+      }
+      if (!document.getElementById('filelist-data')) {
+        console.error('tmp restore: upload panels not mounted');
+        return;
+      }
+
+      try {
+        const restored = await loadStagedFilesFromServer(prefix);
+        if (!restored) {
+          console.warn('tmp restore: no staged files for', prefix);
+          return;
+        }
+        stagedFiles.plan = restored.plan || [];
+        stagedFiles.normative = restored.normative || [];
+        stagedFiles.data = restored.data || [];
+        Object.keys(stagedFiles).forEach(renderFileList);
+        updateSubmitState();
+        console.info(
+          'tmp restore: loaded',
+          stagedFiles.plan.length + stagedFiles.normative.length + stagedFiles.data.length,
+          'file(s)'
+        );
+      } catch (err) {
+        console.error('tmp restore failed', err);
+      }
+    })();
+
+    async function loadStagedFilesFromServer(auditPrefix) {
+      const sid = getOrCreateBrowserSessionId();
+      const listUrl =
+        getApiUrl('api/list-staged-files') +
+        '?sessionId=' + encodeURIComponent(sid) +
+        '&auditPrefix=' + encodeURIComponent(auditPrefix);
+      const listRes = await fetch(listUrl);
+      if (!listRes.ok) {
+        console.error('tmp restore: list failed', listRes.status, listUrl);
+        return null;
+      }
+      const payload = await listRes.json();
+      const entries = payload.files || [];
+      if (!entries.length) return null;
+
+      const result = { plan: [], normative: [], data: [] };
+      for (const entry of entries) {
+        if (!result[entry.category]) continue;
+        const fileUrl =
+          getApiUrl('api/staged-file') +
+          '?sessionId=' + encodeURIComponent(sid) +
+          '&file=' + encodeURIComponent(entry.storedName);
+        const binRes = await fetch(fileUrl);
+        if (!binRes.ok) {
+          console.error('tmp restore: download failed', entry.storedName, binRes.status);
+          continue;
+        }
+        const blob = await binRes.blob();
+        const displayName = entry.originalName || entry.storedName;
+        result[entry.category].push({
+          file: new File([blob], displayName, {
+            type: blob.type || 'application/octet-stream',
+          }),
+          storedName: entry.storedName,
+        });
+      }
+      const total =
+        result.plan.length + result.normative.length + result.data.length;
+      return total > 0 ? result : null;
+    }
+  </script>
+
+</body>
+</html>

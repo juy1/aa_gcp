@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tom Select — דמו ויזואלי</title>
+<!-- Offline: local Tom Select only (no CDN) -->
+<link rel="stylesheet" href="components/tom-select/tom-select.css">
+<style>
+  /* Design tokens mirrored from audit-assistant dashboard mockup — demo-only */
+  :root {
+    --font-heading: system-ui, "Segoe UI", Tahoma, Arial, sans-serif;
+    --font-label: system-ui, "Segoe UI", Tahoma, Arial, sans-serif;
+    --bg-page: #F8FAFC;
+    --bg-page-alt: #F1F5F9;
+    --bg-white: #FFFFFF;
+    --bg-input: #F8FAFC;
+    --border-default: #CED7E0;
+    --border-input: #E2E8F0;
+    --shadow-card: 0px 4px 4px rgba(181, 199, 226, 0.6);
+    --shadow-soft: 0px 1px 2px rgba(0, 0, 0, 0.05);
+    --text-primary: #1E293B;
+    --text-secondary: #64748B;
+    --text-label: #334155;
+    --text-muted: #475569;
+    --text-placeholder: #9CA3AF;
+    --accent-teal-dark: #2D6E6F;
+    --accent-teal: #439192;
+    --accent-teal-alt: #2F6667;
+    --pill-bg: #E2E8F0;
+    --pill-text: #64748B;
+    --link-blue-bg: #EFF6FF;
+    --link-blue-text: #2563EB;
+    --radius-xs: 3px;
+    --radius-sm: 5px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--font-heading);
+    background: var(--bg-page);
+    color: var(--text-primary);
+    min-height: 100vh;
+  }
+
+  .demo-header {
+    background: var(--bg-white);
+    border-bottom: 1px solid var(--border-input);
+    padding: 16px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .demo-header__brand {
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--accent-teal-dark);
+  }
+  .demo-header__note {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .demo-main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 28px 20px 48px;
+  }
+  .demo-title {
+    font-size: 22px;
+    margin: 0 0 8px;
+  }
+  .demo-sub {
+    margin: 0 0 24px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .demo-card {
+    background: var(--bg-white);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+    padding: 20px 22px 24px;
+    margin-bottom: 20px;
+  }
+  .demo-card__label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-label);
+    margin-bottom: 8px;
+    font-family: var(--font-label);
+  }
+  .demo-card__hint {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: 10px 0 0;
+    line-height: 1.45;
+  }
+  .demo-card__out {
+    margin-top: 10px;
+    font-size: 12px;
+    font-family: ui-monospace, Consolas, monospace;
+    color: var(--accent-teal-dark);
+    background: var(--bg-page-alt);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    word-break: break-word;
+    min-height: 1.4em;
+  }
+
+  /* —— Tom Select skin ≈ dashboard tag-select / chips —— */
+  .ts-wrapper.aa-ts {
+    width: 100%;
+  }
+  .ts-wrapper.aa-ts .ts-control {
+    min-height: 35px;
+    padding: 4px 10px;
+    background: var(--bg-white);
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-sm);
+    box-shadow: none;
+    font-size: 14px;
+    color: var(--text-secondary);
+    gap: 6px;
+  }
+  .ts-wrapper.aa-ts.focus .ts-control,
+  .ts-wrapper.aa-ts.dropdown-active .ts-control {
+    border-color: var(--accent-teal);
+    box-shadow: 0 0 0 1px rgba(67, 145, 146, 0.25);
+  }
+  .ts-wrapper.aa-ts .ts-control input {
+    font-size: 13px !important;
+    color: var(--text-primary) !important;
+  }
+  .ts-wrapper.aa-ts .ts-control input::placeholder {
+    color: var(--text-placeholder);
+  }
+
+  /* Selected items as dashboard tag-chips */
+  .ts-wrapper.aa-ts .ts-control .item {
+    background: var(--pill-bg);
+    color: var(--text-label);
+    border: none;
+    border-radius: var(--radius-xs);
+    padding: 6px 10px;
+    font-size: 12px;
+    margin: 2px 0;
+  }
+  .ts-wrapper.aa-ts .ts-control .item .remove {
+    border: none;
+    color: var(--text-secondary);
+    text-decoration: none;
+    padding-left: 8px;
+    margin-left: 0;
+    margin-right: 0;
+    border-right: none;
+    border-left: 0;
+  }
+  .ts-wrapper.aa-ts .ts-control .item .remove:hover {
+    background: transparent;
+    color: var(--accent-teal-dark);
+  }
+
+  /* Dropdown panel ≈ tag-select-dropdown__panel */
+  .ts-wrapper.aa-ts .ts-dropdown {
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-card);
+    margin-top: 4px;
+    background: var(--bg-white);
+    z-index: 30;
+  }
+  .ts-wrapper.aa-ts .ts-dropdown .option {
+    padding: 8px 12px;
+    font-size: 13px;
+    color: var(--text-label);
+  }
+  .ts-wrapper.aa-ts .ts-dropdown .option:hover,
+  .ts-wrapper.aa-ts .ts-dropdown .active {
+    background: var(--bg-page-alt);
+    color: var(--text-primary);
+  }
+  /* Selected rows stay in the list — show a clear selected state */
+  .ts-wrapper.aa-ts .ts-dropdown .option.selected {
+    background: rgba(67, 145, 146, 0.12);
+    color: var(--accent-teal-dark);
+    font-weight: 600;
+  }
+  .ts-wrapper.aa-ts .ts-dropdown .option.select-all-option {
+    font-weight: 700;
+    color: var(--accent-teal-dark);
+    border-bottom: 1px solid var(--border-input);
+  }
+  .ts-wrapper.aa-ts .ts-dropdown .option .opt-key {
+    font-weight: 600;
+    color: var(--accent-teal-dark);
+    margin-left: 8px;
+  }
+  .ts-wrapper.aa-ts .ts-dropdown .option .opt-text {
+    color: var(--text-secondary);
+  }
+  .ts-wrapper.aa-ts .ts-dropdown .no-results {
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--text-placeholder);
+  }
+
+  /* Single-select: full-width control like dropdown-filter */
+  .ts-wrapper.aa-ts.single .ts-control {
+    padding-inline-end: 28px;
+  }
+</style>
+</head>
+<body>
+
+  <header class="demo-header">
+    <div class="demo-header__brand">עוזר חכם לחטיבת הביקורת — דמו Tom Select</div>
+    <div class="demo-header__note">קבצים מקומיים בלבד · components/tom-select</div>
+  </header>
+
+  <main class="demo-main">
+    <h1 class="demo-title">בחירה מרובה / חיפוש</h1>
+    <p class="demo-sub">
+      שלושה מופעים עם אותו מראה (כמו מסנן/תגיות בדשבורד), מקורות נתונים שונים.
+      ללא קריאות לרשת חיצונית — ספרייה מקומית בלבד.
+    </p>
+
+    <!-- 1: last 4 years, key only, multi + select all -->
+    <section class="demo-card">
+      <label class="demo-card__label" for="sel-years">1. שנים אחרונות (מפתח בלבד) — בחירה מרובה + בחר הכל</label>
+      <select id="sel-years" multiple placeholder="חיפוש שנה..."></select>
+      <p class="demo-card__hint">רשימה מחושבת: 4 השנים האחרונות. האפשרות הראשונה ברשימה: «בחר הכל».</p>
+      <div class="demo-card__out" id="out-years"></div>
+    </section>
+
+    <!-- 2: 500 texts, single, no select all -->
+    <section class="demo-card">
+      <label class="demo-card__label" for="sel-items">2. רשימת 500 ערכים (טקסט בלבד) — בחירה יחידה</label>
+      <select id="sel-items" placeholder="חיפוש ערך..."></select>
+      <p class="demo-card__hint">500 פריטים מדומים. ללא «בחר הכל». עם חיפוש.</p>
+      <div class="demo-card__out" id="out-items"></div>
+    </section>
+
+    <!-- 3: key + text, multi + select all -->
+    <section class="demo-card">
+      <label class="demo-card__label" for="sel-offices">3. מפתח + טקסט — בחירה מרובה + בחר הכל</label>
+      <select id="sel-offices" multiple placeholder="חיפוש משרד..."></select>
+      <p class="demo-card__hint">ברשימה מוצגים קוד ושם. בבחירה (תגית) מוצג הטקסט. אפשרות ראשונה: «בחר הכל».</p>
+      <div class="demo-card__out" id="out-offices"></div>
+    </section>
+  </main>
+
+  <script src="components/tom-select/tom-select.complete.min.js"></script>
+  <script>
+    (function () {
+      var SELECT_ALL = '__ALL__';
+
+      function lastFourYears() {
+        var y = new Date().getFullYear();
+        var out = [];
+        for (var i = 0; i < 4; i++) {
+          var v = String(y - i);
+          out.push({ value: v, text: v });
+        }
+        return out;
+      }
+
+      function fiveHundredItems() {
+        var out = [];
+        for (var i = 1; i <= 500; i++) {
+          var n = String(i).padStart(3, '0');
+          out.push({ value: 'item_' + n, text: 'ערך ' + n });
+        }
+        return out;
+      }
+
+      function fakeOffices() {
+        var rows = [
+          ['MOJ', 'משרד המשפטים'],
+          ['MOT', 'משרד התחבורה'],
+          ['MOF', 'משרד האוצר'],
+          ['MOH', 'משרד הבריאות'],
+          ['MOE', 'משרד החינוך'],
+          ['MOD', 'משרד הביטחון'],
+          ['MOI', 'משרד הפנים'],
+          ['MOA', 'משרד החקלאות'],
+          ['MOC', 'משרד התקשורת'],
+          ['MOS', 'משרד הרווחה'],
+          ['MOEN', 'משרד האנרגיה'],
+          ['MOST', 'משרד החדשנות, המדע והטכנולוגיה'],
+          ['MOENV', 'המשרד להגנת הסביבה'],
+          ['MOTR', 'משרד התיירות'],
+          ['MOCU', 'משרד התרבות והספורט'],
+          ['MOWA', 'משרד הבינוי והשיכון'],
+          ['MOECO', 'משרד הכלכלה'],
+          ['MOLI', 'משרד העבודה'],
+          ['MODIG', 'מערך הדיגיטל הלאומי'],
+          ['MOREL', 'משרד לשירותי דת'],
+          ['MOALI', 'משרד העלייה והקליטה'],
+          ['MOREG', 'משרד המשפטים — רשם החברות'],
+          ['MOTAX', 'רשות המסים'],
+          ['MOCUST', 'רשות האוכלוסין'],
+          ['MOFIRE', 'כבאות והצלה'],
+          ['MOPOL', 'משטרת ישראל'],
+          ['MOIDA', 'רשות שוק ההון'],
+          ['MOBANK', 'בנק ישראל'],
+          ['MOCBS', 'הלשכה המרכזית לסטטיסטיקה'],
+          ['MOGOV', 'משרד ראש הממשלה']
+        ];
+        return rows.map(function (r) {
+          return { value: r[0], text: r[1] };
+        });
+      }
+
+      function withSelectAll(options) {
+        return [{ value: SELECT_ALL, text: 'בחר הכל' }].concat(options);
+      }
+
+      function wireSelectAll(ts) {
+        var applying = false;
+        ts.on('item_add', function (value) {
+          if (applying || value !== SELECT_ALL) return;
+          applying = true;
+          var all = Object.keys(ts.options).filter(function (v) { return v !== SELECT_ALL; });
+          ts.setValue(all, true);
+          applying = false;
+        });
+      }
+
+      function showOut(elId, ts, mode) {
+        var el = document.getElementById(elId);
+        function refresh() {
+          var v = ts.getValue();
+          if (mode === 'single') {
+            el.textContent = v ? ('נבחר: ' + v) : 'לא נבחר דבר';
+            return;
+          }
+          var arr = Array.isArray(v) ? v : (v ? [v] : []);
+          arr = arr.filter(function (x) { return x !== SELECT_ALL; });
+          el.textContent = arr.length
+            ? ('נבחרו (' + arr.length + '): ' + arr.join(', '))
+            : 'לא נבחר דבר';
+        }
+        ts.on('change', refresh);
+        refresh();
+      }
+
+      var shared = {
+        create: false,
+        hideSelected: false, // keep selected values visible in the dropdown list
+        maxOptions: null,
+        sortField: [{ field: '$order' }, { field: '$score' }],
+        plugins: ['remove_button'],
+        render: {
+          no_results: function (data, escape) {
+            return '<div class="no-results">לא נמצאו תוצאות עבור "' + escape(data.input) + '"</div>';
+          }
+        }
+      };
+
+      // —— 1: years ——
+      var yearOpts = lastFourYears();
+      var tsYears = new TomSelect('#sel-years', Object.assign({}, shared, {
+        options: withSelectAll(yearOpts),
+        valueField: 'value',
+        labelField: 'text',
+        searchField: ['text', 'value'],
+        maxItems: null,
+        plugins: ['remove_button'],
+        render: Object.assign({}, shared.render, {
+          option: function (data, escape) {
+            var cls = data.value === SELECT_ALL ? 'option select-all-option' : 'option';
+            return '<div class="' + cls + '">' + escape(data.text) + '</div>';
+          },
+          item: function (data, escape) {
+            if (data.value === SELECT_ALL) return '';
+            return '<div>' + escape(data.text) + '</div>';
+          }
+        })
+      }));
+      tsYears.wrapper.classList.add('aa-ts');
+      wireSelectAll(tsYears);
+      showOut('out-years', tsYears, 'multi');
+
+      // —— 2: 500 single ——
+      var itemOpts = fiveHundredItems();
+      var tsItems = new TomSelect('#sel-items', Object.assign({}, shared, {
+        options: itemOpts,
+        valueField: 'value',
+        labelField: 'text',
+        searchField: ['text'],
+        maxItems: 1,
+        plugins: ['clear_button'],
+        render: Object.assign({}, shared.render, {
+          option: function (data, escape) {
+            return '<div class="option">' + escape(data.text) + '</div>';
+          },
+          item: function (data, escape) {
+            return '<div>' + escape(data.text) + '</div>';
+          }
+        })
+      }));
+      tsItems.wrapper.classList.add('aa-ts');
+      showOut('out-items', tsItems, 'single');
+
+      // —— 3: key + text multi ——
+      var officeOpts = fakeOffices();
+      var tsOffices = new TomSelect('#sel-offices', Object.assign({}, shared, {
+        options: withSelectAll(officeOpts),
+        valueField: 'value',
+        labelField: 'text',
+        searchField: ['text', 'value'],
+        maxItems: null,
+        plugins: ['remove_button'],
+        render: Object.assign({}, shared.render, {
+          option: function (data, escape) {
+            if (data.value === SELECT_ALL) {
+              return '<div class="option select-all-option">' + escape(data.text) + '</div>';
+            }
+            return (
+              '<div class="option">' +
+                '<span class="opt-key">' + escape(data.value) + '</span>' +
+                '<span class="opt-text">' + escape(data.text) + '</span>' +
+              '</div>'
+            );
+          },
+          item: function (data, escape) {
+            if (data.value === SELECT_ALL) return '';
+            return '<div>' + escape(data.text) + '</div>';
+          }
+        })
+      }));
+      tsOffices.wrapper.classList.add('aa-ts');
+      wireSelectAll(tsOffices);
+      showOut('out-offices', tsOffices, 'multi');
+    })();
+  </script>
+</body>
+</html>

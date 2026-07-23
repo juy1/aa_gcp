@@ -1,0 +1,18 @@
+# Local runtime / session data (do not deploy)
+tmp/
+
+# Dependencies
+node_modules/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local secrets / env overrides (if added later)
+.env
+.env.*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
