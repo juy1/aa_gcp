@@ -3,6 +3,8 @@
 // activeStep: 1 = העלאת נתונים, 2 = עיבוד וניתוח, 3 = תוצרי ביקורת
 //
 // Under dir=rtl, DOM order [1, 2, 3] places step 1 on the right (Figma).
+// Figma: only the active step is teal/mint; other steps stay numbered + muted
+// (no checkmarks on prior steps).
 (function () {
   const STEPS = [
     { n: 1, label: 'העלאת נתונים' },
@@ -25,18 +27,19 @@
     STEPS.forEach(function (step, i) {
       if (i > 0) {
         parts.push(
-          '<i class="fa-solid fa-chevron-left stepper__sep" aria-hidden="true"></i>'
+          '<i class="fa-solid fa-chevron-left stepper__chevron" aria-hidden="true"></i>'
         );
       }
-      const cls = step.n === activeStep ? 'step step--active' : 'step step--inactive';
+      var isActive = step.n === activeStep;
+      var cls = isActive ? 'step step--active' : 'step step--inactive';
       parts.push(
-        '<div class="' + cls + '">' +
-          '<span class="step__number">' + step.n + '</span>' +
-          '<span>' + escapeHtml(step.label) + '</span>' +
+        '<div class="' + cls + '" role="listitem">' +
+          '<span class="step__marker">' + step.n + '</span>' +
+          '<span class="step__label">' + escapeHtml(step.label) + '</span>' +
         '</div>'
       );
     });
-    el.outerHTML = '<div class="stepper">' + parts.join('') + '</div>';
+    el.outerHTML = '<div class="stepper" role="list">' + parts.join('') + '</div>';
   }
 
   function autoMount() {

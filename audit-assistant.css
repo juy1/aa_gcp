@@ -291,6 +291,21 @@ body {
   box-shadow: var(--shadow-soft);
 }
 
+.btn--outline {
+  box-sizing: border-box;
+  background: #FFFFFF;
+  color: var(--text-label);
+  border: 1px solid #CBD5E1;
+  box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  padding: 10px 16px;
+  gap: 8px;
+  min-height: 46px;
+}
+.btn--outline:hover {
+  background: #F8FAFC;
+}
+
 .btn--ghost {
   background: var(--bg-page-alt);
   color: var(--text-muted);
@@ -299,6 +314,33 @@ body {
 .btn--lock {
   background: #94A3B8;
   color: var(--text-white);
+  border: none;
+  border-radius: 8px;
+  box-shadow: none;
+  min-height: 46px;
+  padding: 0 16px;
+}
+.btn--lock:hover { background: #7F8EA3; }
+
+.btn--download {
+  background: #E2E8F0;
+  color: #475569;
+  border: none;
+  border-radius: 8px;
+  box-shadow: none;
+  font-family: var(--font-label);
+  font-weight: 500;
+  font-size: 13px;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.btn--download:hover {
+  background: #CBD5E1;
+}
+.btn--download img {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 
 .btn--disabled,
@@ -422,13 +464,23 @@ body {
 .pill-version {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 3px 10px;
   background: var(--pill-bg);
   border-radius: var(--radius-pill);
   font-family: var(--font-label);
   font-weight: 700;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--pill-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pill-version--current {
+  background: #E8EEF9;
+  color: #3B82F6;
+}
+.pill-version--historical {
+  background: #94A3B8;
+  color: #FFFFFF;
 }
 
 /* ---------- 7. TABLE ---------- */
@@ -728,36 +780,52 @@ body {
   flex-direction: row;
   justify-content: flex-start;
   align-items: center;
-  gap: 16px;
+  gap: 0;
   margin-bottom: 24px;
+  padding-bottom: 16px;
   width: 100%;
+  border-bottom: 1px solid #E2E8F0;
 }
-.stepper__sep {
-  color: var(--border-dashed);
-  font-size: 12px;
+.stepper__chevron {
+  margin: 0 14px;
+  font-size: 11px;
+  color: #94A3B8;
+  flex-shrink: 0;
 }
 .step {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-weight: 500;
-  font-size: 14px;
-}
-.step__number {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-pill);
+  gap: 8px;
   font-family: var(--font-label);
   font-weight: 500;
-  font-size: 12px;
+  font-size: 14px;
+  line-height: 1.2;
 }
-.step--active .step__number { background: var(--status-new-bg); color: var(--accent-teal); }
-.step--active { color: var(--accent-teal); }
-.step--inactive .step__number { background: var(--pill-bg); color: var(--text-placeholder); }
-.step--inactive { color: var(--text-placeholder); }
+.step__marker {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: var(--font-label);
+  font-weight: 700;
+  font-size: 13px;
+}
+.step__label { white-space: nowrap; }
+
+.step--active { color: #2F6667; font-weight: 600; }
+.step--active .step__marker {
+  background: #B5DACA;
+  color: #2F6667;
+}
+
+.step--inactive { color: #94A3B8; font-weight: 500; }
+.step--inactive .step__marker {
+  background: #E8EEF5;
+  color: #94A3B8;
+}
 
 /* Checklist rows on the "processing" screen */
 .checklist-item {
@@ -806,27 +874,306 @@ body {
 /* ---------- 11. VERSION / REPORT CARDS ---------- */
 .version-card {
   display: flex;
-  justify-content: space-between;
+  flex-direction: row;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
-  padding: 16px;
+  padding: 14px 16px;
   background: var(--bg-white);
   border: 1px solid var(--border-input);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-soft);
 }
-.version-card--latest    { box-shadow: var(--ring-highlight-amber); }
-.version-card--flagged   { box-shadow: var(--ring-highlight-blue); }
-.version-card--historical{ background: var(--bg-page); opacity: 0.8; }
+.version-card--latest { border-color: #E2E8F0; }
+.version-card--historical {
+  background: #FFFFFF;
+  border-color: #E2E8F0;
+}
 
-.version-card__title { font-family: var(--font-label); font-weight: 700; font-size: 14px; color: var(--text-primary); }
-.version-card__meta  { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
+.version-card__body {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.version-card__icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: block;
+  object-fit: contain;
+}
+
+.version-card__text { min-width: 0; flex: 1; }
+/* Figma: title + גרסה pill on one row; under RTL, title is rightmost, pill sits to its left */
+.version-card__title-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.version-card__title {
+  font-family: var(--font-label);
+  font-weight: 700;
+  font-size: 14px;
+  color: #1E293B;
+  margin: 0;
+  line-height: 1.35;
+}
+.version-card__meta {
+  font-size: 12px;
+  color: #64748B;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.version-card__meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #64748B;
+}
+.version-card__meta-icon {
+  width: 14px;
+  height: 14px;
+  display: block;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.version-card__gaps {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #EB6868;
+  font-weight: 600;
+}
+
+.version-card--historical .version-card__gaps {
+  color: #64748B;
+  font-weight: 500;
+}
+
+.version-card__download {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Figma: current (upper) download buttons — white + border */
+.version-card--latest .version-card__download {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  padding: 10px 16px;
+  gap: 8px;
+  width: 147px;
+  height: 38px;
+  min-height: 38px;
+  background: #FFFFFF;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  box-shadow: none;
+  font-size: 13px;
+}
+.version-card--latest .version-card__download:hover {
+  background: #F8FAFC;
+}
 
 .version-divider {
   width: 100%;
   border: none;
   border-top: 1px solid var(--border-dashed);
   margin: 8px 0;
+}
+
+/* ---------- 11b. OUTPUTS PAGE ---------- */
+.outputs-card {
+  background: var(--bg-white);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 24px;
+  margin-top: 8px;
+}
+
+.outputs-toolbar {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.outputs-toolbar__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.outputs-toolbar__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Figma Frame 1261158696 — העלאת קבצים נוספים */
+#outputs-more-files {
+  box-sizing: border-box;
+  width: 202px;
+  height: 46px;
+  min-height: 46px;
+  padding: 10px 16px;
+  gap: 8px;
+  font-size: 14px;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+}
+
+/* Figma Frame 1261158675 — נעל ביקורת */
+#outputs-lock {
+  box-sizing: border-box;
+  width: 121px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 3px;
+  gap: 3px;
+  font-size: 14px;
+  background: #94A3B8;
+  border-radius: 8px;
+}
+
+.outputs-toolbar__hint {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  max-width: 520px;
+  font-family: var(--font-label);
+  font-size: 12px;
+  line-height: 1.45;
+  color: #EB6868;
+}
+.outputs-toolbar__hint-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  display: block;
+  object-fit: contain;
+}
+.outputs-toolbar__hint strong {
+  font-weight: 700;
+}
+
+.outputs-heading-block {
+  margin: 0 0 20px;
+}
+.outputs-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--text-primary);
+}
+.outputs-heading__icon {
+  width: 28px;
+  height: 28px;
+  display: block;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.outputs-heading__sub {
+  margin: 0;
+  padding-right: 32px;
+  font-family: var(--font-label);
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.outputs-col-headers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-bottom: 12px;
+}
+.outputs-col__title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-label);
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+.outputs-col__title-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.outputs-current-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: stretch;
+}
+
+.outputs-separator {
+  border: none;
+  border-top: 1px solid #Dbe4ee;
+  margin: 18px 0;
+}
+
+.outputs-hist-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.outputs-col__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.outputs-empty {
+  padding: 20px;
+  border: 1px dashed var(--border-dashed);
+  border-radius: var(--radius-lg);
+  color: var(--text-placeholder);
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .outputs-col-headers,
+  .outputs-current-row,
+  .outputs-hist-row { grid-template-columns: 1fr; }
 }
 
 /* ---------- 12. LOGIN SCREEN ---------- */

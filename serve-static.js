@@ -68,6 +68,12 @@ if (!fs.existsSync(BASE_TMP_DIR)) {
   fs.mkdirSync(BASE_TMP_DIR, { recursive: true });
 }
 
+// Seed / mock product files for the outputs page (not session-scoped).
+const TMP_INPUT_DIR = path.join(__dirname, 'tmp_input');
+if (!fs.existsSync(TMP_INPUT_DIR)) {
+  fs.mkdirSync(TMP_INPUT_DIR, { recursive: true });
+}
+
 // ── Session identification (explicit, via request payload/query —
 // NOT cookies. The Workbench proxy appears to strip Set-Cookie headers,
 // confirmed by every request getting a fresh session id despite the
@@ -163,6 +169,32 @@ function listStagedDocuments(dir, auditPrefix) {
       size: st.size,
     });
   }
+  return files;
+}
+
+/** Files in project-root tmp_input/ — shown as current products on outputs.html. */
+function listTmpInputFiles() {
+  const files = [];
+  if (!fs.existsSync(TMP_INPUT_DIR)) return files;
+  for (const name of fs.readdirSync(TMP_INPUT_DIR)) {
+    if (name.startsWith('.')) continue;
+    const full = path.join(TMP_INPUT_DIR, name);
+    let st;
+    try {
+      st = fs.statSync(full);
+    } catch (_) {
+      continue;
+    }
+    if (!st.isFile()) continue;
+    files.push({
+      storedName: name,
+      originalName: name,
+      size: st.size,
+    });
+  }
+  files.sort((a, b) =>
+    String(a.originalName).localeCompare(String(b.originalName), 'he')
+  );
   return files;
 }
 
@@ -513,6 +545,53 @@ const server = http.createServer(async (req, res) => {
       const files = listStagedDocuments(sessionDir(sid), auditPrefix);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ files }));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
+
+  // ── GET /api/list-tmp-input — product seed files for outputs.html ───────
+  if (pathname === '/api/list-tmp-input' && req.method === 'GET') {
+    try {
+      const files = listTmpInputFiles();
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ files }));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
+
+  // ── GET /api/tmp-input-file?file= — download a tmp_input/ file ──────────
+  if (pathname === '/api/tmp-input-file' && req.method === 'GET') {
+    try {
+      const fileName = parsedUrl.searchParams.get('file');
+      if (!fileName) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'file query param is required' }));
+        return;
+      }
+      const base = path.basename(fileName);
+      if (base !== fileName || base.includes('..')) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'invalid file name' }));
+        return;
+      }
+      const full = path.join(TMP_INPUT_DIR, base);
+      if (!fs.existsSync(full) || !fs.statSync(full).isFile()) {
+        res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'file not found' }));
+        return;
+      }
+      const data = fs.readFileSync(full);
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Disposition': 'attachment; filename="' + encodeURIComponent(base) + '"',
+      });
+      res.end(data);
     } catch (err) {
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: err.message }));

@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ביקורת חדשה — תוצרי ביקורת</title>
+<link rel="stylesheet" href="components/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="audit-assistant.css">
+</head>
+<body>
+
+  <div id="app-header"></div>
+
+  <main class="main">
+    <div class="page-top">
+      <nav class="breadcrumb" aria-label="מיקום">
+        <span>דף הבית</span>
+        <span class="breadcrumb__dot"></span>
+        <span>ביקורת</span>
+      </nav>
+      <button type="button" class="btn btn--secondary btn--sm page-top__back" onclick="window.location.href='dashboard.html'">
+        <i class="fa-solid fa-arrow-right"></i>
+        חזרה לביקורות
+      </button>
+    </div>
+
+    <h1 class="page-title">ביקורת חדשה</h1>
+    <div id="app-page-meta" data-from-draft="true"></div>
+
+    <div id="app-stepper" data-active-step="3"></div>
+
+    <div class="outputs-card">
+      <div class="outputs-toolbar">
+        <div class="outputs-toolbar__actions">
+          <div class="outputs-toolbar__buttons">
+            <button type="button" class="btn btn--outline" id="outputs-more-files">
+              <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
+              העלאת קבצים נוספים
+            </button>
+            <button type="button" class="btn btn--lock" id="outputs-lock" title="יופעל בהמשך">
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              נעל ביקורת
+            </button>
+          </div>
+          <p class="outputs-toolbar__hint">
+            <img class="outputs-toolbar__hint-icon" src="components/icons/output-info.png" width="16" height="16" alt="">
+            <span><strong>שים לב!</strong> הרצת ניתוח משלים תגרום ליצירת קובץ חדש שאינו זהה במדויק לקובץ הקודם</span>
+          </p>
+        </div>
+        <div class="countdown" aria-label="זמן שנותר — נתוני דמו">
+          <div class="countdown__unit">
+            <div class="countdown__value">03</div>
+            <div class="countdown__unit-label">ימים</div>
+          </div>
+          <div class="countdown__unit">
+            <div class="countdown__value">16</div>
+            <div class="countdown__unit-label">שעות</div>
+          </div>
+          <div class="countdown__unit">
+            <div class="countdown__value">27</div>
+            <div class="countdown__unit-label">דקות</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="outputs-heading-block">
+        <h2 class="outputs-heading">
+          <img class="outputs-heading__icon" src="components/icons/output-history.png" width="28" height="28" alt="">
+          מאגר תוצרי ביקורת (ניהול גרסאות)
+        </h2>
+        <p class="outputs-heading__sub">הורדה ומעקב אחר הדו&quot;חות שהמערכת יצרה</p>
+      </div>
+
+      <div class="outputs-col-headers">
+        <h3 class="outputs-col__title">
+          <img class="outputs-col__title-icon outputs-col__title-icon--draft" src="components/icons/output-file-outline.png" width="16" height="16" alt="">
+          טיוטות דו&quot;ח ביקורת
+        </h3>
+        <h3 class="outputs-col__title">
+          <img class="outputs-col__title-icon outputs-col__title-icon--gaps" src="components/icons/output-col-gaps-header.png" width="16" height="16" alt="">
+          דו&quot;חות פערי מידע
+        </h3>
+      </div>
+
+      <div class="outputs-current-row" id="outputs-current-row"></div>
+      <hr class="outputs-separator" id="outputs-separator" hidden>
+      <div class="outputs-hist-row" id="outputs-hist-row"></div>
+    </div>
+  </main>
+
+  <script src="components/header.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/session.js"></script>
+  <script src="components/page-meta.js"></script>
+  <script src="components/stepper.js"></script>
+  <script>
+    if (!getAuditPrefix()) {
+      alert('לא נמצאה ביקורת פעילה. יש ליצור או לשמור ביקורת לפני המשך.');
+      window.location.href = 'dashboard.html#create-audit';
+    }
+
+    var MOCK = {
+      author: 'חגית כפתורי',
+      currentDate: '14.7.2026',
+      historicalDateGaps: '15/05/2026',
+      historicalDateDraft: '10/05/2026',
+      historicalAuthorGaps: 'מוריה גולן',
+      historicalAuthorDraft: 'חגית כפתורי',
+      gapsCount: 2,
+      historicalGaps: 14,
+    };
+
+    var ICONS = {
+      draft: 'components/icons/output-col-drafts.png',
+      gaps: 'components/icons/output-col-gaps.png',
+      historical: 'components/icons/output-doc-historical.png',
+      historicalGaps: 'components/icons/output-doc-historical-gaps.png',
+      user: 'components/icons/output-user.png',
+      clock: 'components/icons/output-clock.png',
+      info: 'components/icons/output-info.png',
+      alert: 'components/icons/output-alert.png',
+      download: 'components/icons/file-download.png',
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function downloadViaBlob(url, downloadName) {
+      return fetch(url)
+        .then(function (res) {
+          if (!res.ok) throw new Error('download failed: ' + res.status);
+          return res.blob();
+        })
+        .then(function (blob) {
+          var objectUrl = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = objectUrl;
+          a.download = downloadName || 'download';
+          a.click();
+          URL.revokeObjectURL(objectUrl);
+        })
+        .catch(function (err) {
+          console.error('download failed:', err);
+          alert('הורדת הקובץ נכשלה.');
+        });
+    }
+
+    function downloadTmpInput(storedName, originalName) {
+      downloadViaBlob(
+        getApiUrl('api/tmp-input-file') +
+          '?file=' + encodeURIComponent(storedName),
+        originalName || storedName
+      );
+    }
+
+    function downloadStaged(storedName, originalName) {
+      downloadViaBlob(
+        getApiUrl('api/staged-file') +
+          '?sessionId=' + encodeURIComponent(getOrCreateBrowserSessionId()) +
+          '&file=' + encodeURIComponent(storedName),
+        originalName || storedName
+      );
+    }
+
+    function titleForFile(name, kind, current) {
+      if (current) {
+        return kind === 'gaps'
+          ? 'דו"ח פערים מעודכן - נתונים משלימים'
+          : 'טיוטת דו"ח ביקורת מעודכנת';
+      }
+      return kind === 'gaps'
+        ? 'דו"ח פערים ראשוני'
+        : 'טיוטת דו"ח ביקורת - ראשונית';
+    }
+
+    function renderCard(opts) {
+      var isCurrent = !!opts.current;
+      var kind = opts.kind;
+      var iconSrc = isCurrent
+        ? (kind === 'gaps' ? ICONS.gaps : ICONS.draft)
+        : (kind === 'gaps' ? ICONS.historicalGaps : ICONS.historical);
+      var cardClass = isCurrent
+        ? 'version-card version-card--latest'
+        : 'version-card version-card--historical';
+      var downloadLabel = kind === 'gaps' ? 'דו"ח פערים DOCX' : 'הורדת דו"ח DOCX';
+      var versionLabel = isCurrent ? 'גרסה 3 - מעודכן' : 'גרסה 1 - היסטורי';
+      var versionClass = isCurrent
+        ? 'pill-version pill-version--current'
+        : 'pill-version pill-version--historical';
+
+      var author = isCurrent
+        ? MOCK.author
+        : (kind === 'gaps' ? MOCK.historicalAuthorGaps : MOCK.historicalAuthorDraft);
+      var dateStr = isCurrent
+        ? MOCK.currentDate
+        : (kind === 'gaps' ? MOCK.historicalDateGaps : MOCK.historicalDateDraft);
+
+      var metaHtml = '';
+      if (kind === 'gaps') {
+        metaHtml +=
+          '<span class="version-card__gaps">' +
+            '<img class="version-card__meta-icon" src="' +
+              (isCurrent ? ICONS.info : ICONS.alert) +
+            '" alt="">' +
+            (isCurrent
+              ? ('פערים: ' + MOCK.gapsCount)
+              : (MOCK.historicalGaps + ' פערים')) +
+          '</span>';
+      }
+      metaHtml +=
+        '<span class="version-card__meta-item">' +
+          '<img class="version-card__meta-icon" src="' + ICONS.user + '" alt="">' +
+          'יוצר: ' + escapeHtml(author) +
+        '</span>' +
+        '<span class="version-card__meta-item">' +
+          '<img class="version-card__meta-icon" src="' + ICONS.clock + '" alt="">' +
+          'נוצר ב: ' + escapeHtml(dateStr) +
+        '</span>';
+
+      return (
+        '<article class="' + cardClass + '">' +
+          '<div class="version-card__body">' +
+            '<img class="version-card__icon" src="' + iconSrc + '" width="48" height="48" alt="">' +
+            '<div class="version-card__text">' +
+              '<div class="version-card__title-row">' +
+                '<h4 class="version-card__title">' + escapeHtml(opts.title) + '</h4>' +
+                '<span class="' + versionClass + '">' + escapeHtml(versionLabel) + '</span>' +
+              '</div>' +
+              '<div class="version-card__meta">' + metaHtml + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn--download btn--sm version-card__download"' +
+            ' data-source="' + escapeHtml(opts.source) + '"' +
+            ' data-stored="' + escapeHtml(opts.storedName) + '"' +
+            ' data-name="' + escapeHtml(opts.originalName) + '">' +
+            '<img src="' + ICONS.download + '" width="16" height="16" alt="">' +
+            escapeHtml(downloadLabel) +
+          '</button>' +
+        '</article>'
+      );
+    }
+
+    function bindDownloadButtons(root) {
+      root.querySelectorAll('.version-card__download').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var source = btn.getAttribute('data-source');
+          var stored = btn.getAttribute('data-stored');
+          var name = btn.getAttribute('data-name');
+          if (source === 'tmp_input') downloadTmpInput(stored, name);
+          else downloadStaged(stored, name);
+        });
+      });
+    }
+
+    function cellHtml(file, kind, current) {
+      if (!file) {
+        return '<div class="outputs-empty">אין קבצים להצגה כרגע</div>';
+      }
+      return renderCard({
+        current: current,
+        kind: kind,
+        source: current ? 'tmp_input' : 'staged',
+        storedName: file.storedName,
+        originalName: file.originalName,
+        title: titleForFile(file.originalName, kind, current),
+      });
+    }
+
+    function listHtml(files, kind) {
+      if (!files.length) {
+        return '<div class="outputs-col__list"><div class="outputs-empty">אין גרסאות היסטוריות</div></div>';
+      }
+      return (
+        '<div class="outputs-col__list">' +
+          files.map(function (f) {
+            return renderCard({
+              current: false,
+              kind: kind,
+              source: 'staged',
+              storedName: f.storedName,
+              originalName: f.originalName,
+              title: titleForFile(f.originalName, kind, false),
+            });
+          }).join('') +
+        '</div>'
+      );
+    }
+
+    async function loadOutputs() {
+      var auditPrefix = getAuditPrefix();
+      var sessionId = getOrCreateBrowserSessionId();
+      var currentRow = document.getElementById('outputs-current-row');
+      var histRow = document.getElementById('outputs-hist-row');
+      var separator = document.getElementById('outputs-separator');
+
+      var currentFiles = [];
+      var stagedFiles = [];
+
+      try {
+        var inputRes = await fetch(getApiUrl('api/list-tmp-input'));
+        if (inputRes.ok) {
+          var inputData = await inputRes.json();
+          currentFiles = inputData.files || [];
+        }
+      } catch (err) {
+        console.error('list-tmp-input failed:', err);
+      }
+
+      try {
+        var stagedRes = await fetch(
+          getApiUrl('api/list-staged-files') +
+            '?sessionId=' + encodeURIComponent(sessionId) +
+            '&auditPrefix=' + encodeURIComponent(auditPrefix)
+        );
+        if (stagedRes.ok) {
+          var stagedData = await stagedRes.json();
+          stagedFiles = stagedData.files || [];
+        }
+      } catch (err) {
+        console.error('list-staged-files failed:', err);
+      }
+
+      var draftCurrent = currentFiles[0] || null;
+      var gapsCurrent = currentFiles.length >= 2 ? currentFiles[1] : null;
+      var draftHist = [];
+      var gapsHist = [];
+      stagedFiles.forEach(function (f, i) {
+        if (i % 2 === 0) draftHist.push(f);
+        else gapsHist.push(f);
+      });
+
+      currentRow.innerHTML =
+        cellHtml(draftCurrent, 'draft', true) +
+        cellHtml(gapsCurrent, 'gaps', true);
+      histRow.innerHTML =
+        listHtml(draftHist, 'draft') +
+        listHtml(gapsHist, 'gaps');
+
+      separator.hidden = stagedFiles.length === 0;
+      bindDownloadButtons(document.querySelector('.outputs-card'));
+    }
+
+    document.getElementById('outputs-more-files').addEventListener('click', function () {
+      window.location.href = 'upload.html';
+    });
+    document.getElementById('outputs-lock').addEventListener('click', function () {});
+
+    loadOutputs();
+  </script>
+
+</body>
+</html>
